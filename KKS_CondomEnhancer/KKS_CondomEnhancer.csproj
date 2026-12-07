@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    KKS_CondomEnhancer (Condom Enhancer; formerly KKS_CondomKeeper): used condoms stay in the H scene,
+    condoms come off when pulling out after cumming inside, positions without a condom shot of their own still shoot one,
+    and condom colors.
+    One DLL works in both the desktop game and official VR (it only uses Assembly-CSharp members
+    that exist in both, and looks up the H scene class, HSceneProc or VRHScene, by name at runtime).
+
+    GameDir is the Koikatsu Sunshine folder (the one containing BepInEx and KoikatsuSunshine_Data).
+    By default this repository is expected to sit directly inside the game folder. Otherwise run:
+      dotnet build -c Release -p:GameDir="D:\Games\Koikatsu Sunshine\\"
+  -->
+  <PropertyGroup>
+    <TargetFramework>net471</TargetFramework>
+    <Configuration Condition="'$(Configuration)' == ''">Release</Configuration>
+    <AssemblyName>KKS_CondomEnhancer</AssemblyName>
+    <Product>KKS_CondomEnhancer</Product>
+    <Version>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(MSBuildProjectDirectory)\Plugin.cs')), 'const string Version = "([0-9.]+)"').Groups[1].Value)</Version>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <GenerateAssemblyInfo>True</GenerateAssemblyInfo>
+    <EnableDefaultItems>False</EnableDefaultItems>
+    <Optimize>true</Optimize>
+    <DebugType>None</DebugType>
+    <LangVersion>7.3</LangVersion>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <OutputPath>bin\$(Configuration)\</OutputPath>
+    <GameDir Condition="'$(GameDir)' == ''">$(MSBuildProjectDirectory)\..\..\</GameDir>
+    <GameManagedPath>$(GameDir)KoikatsuSunshine_Data\Managed</GameManagedPath>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="Plugin.cs" />
+    <Compile Include="CondomKeeper.cs" />
+    <Compile Include="KeptCondom.cs" />
+    <Compile Include="BodyShape.cs" />
+    <Compile Include="CondomColor.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="BepInEx">
+      <HintPath>$(GameDir)BepInEx\core\BepInEx.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="0Harmony">
+      <HintPath>$(GameDir)BepInEx\core\0Harmony.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="Assembly-CSharp">
+      <HintPath>$(GameManagedPath)\Assembly-CSharp.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="Assembly-CSharp-firstpass">
+      <HintPath>$(GameManagedPath)\Assembly-CSharp-firstpass.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="UnityEngine">
+      <HintPath>$(GameManagedPath)\UnityEngine.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="$(GameManagedPath)\UnityEngine.*Module.dll">
+      <Private>False</Private>
+    </Reference>
+  </ItemGroup>
+</Project>
