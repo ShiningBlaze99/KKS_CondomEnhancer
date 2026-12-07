@@ -19,7 +19,7 @@ condoms get colors, and positions without a condom shot of their own still shoot
 
 ## Requirements
 - Koikatsu Sunshine with **BepInEx 5.4.21** or later (as included in HF Patch).
-- One DLL for both `KoikatsuSunshine.exe` and `KoikatsuSunshine_VR.exe`. **Official VR has not been tested yet.**
+- One DLL for both `KoikatsuSunshine.exe` and `KoikatsuSunshine_VR.exe` (tested in official VR).
 
 ## Installation
 1. Download `KKS_CondomEnhancer_vX.Y.Z.zip` from [Releases](../../releases).
