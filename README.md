@@ -4,8 +4,6 @@ A BepInEx plugin for **Koikatsu Sunshine** that makes condoms in H more lifelike
 used condoms stay in the scene, the condom comes off (filled) when pulling out after cumming inside,
 condoms get colors, and positions without a condom shot of their own still shoot one.
 
-Formerly **KKS_CondomKeeper**.
-
 ## Features
 - **Keep used condoms** — after cumming outside with a condom on, the used condom is no longer removed at the next action.
   While it is still on someone it sticks to that body part during the insertion, then falls off and slides down the body,
@@ -27,8 +25,7 @@ Formerly **KKS_CondomKeeper**.
 1. Download `KKS_CondomEnhancer_vX.Y.Z.zip` from [Releases](../../releases).
 2. Extract it into the game folder (the one with `BepInEx` in it). You should get
    `BepInEx/plugins/KKS_CondomEnhancer/KKS_CondomEnhancer.dll`.
-3. If you had **KKS_CondomKeeper**, delete `BepInEx/plugins/KKS_CondomKeeper/`. Its settings are taken over automatically on the first start.
-4. If you use **KKS_HSceneOptions**, turn off its condom settings (*Keep Used Condoms*, *Remove Condom When Pulling Out After Cumming Inside*,
+3. If you use **KKS_HSceneOptions**, turn off its condom settings (*Keep Used Condoms*, *Remove Condom When Pulling Out After Cumming Inside*,
    *Shoot Condom in Positions Without One*): this plugin replaces them. A warning is written to the log if they are still on.
 
 ## How to use
@@ -83,7 +80,7 @@ Press **F1** in the game → **Condom Enhancer**. Saved in `BepInEx/config/kks.c
 
 ## Building from source
 Requires the .NET SDK. Put this repository folder inside the game folder and double-click `build.bat`
-(builds and copies the DLL to `BepInEx/plugins/KKS_CondomEnhancer`, and deletes the old `BepInEx/plugins/KKS_CondomKeeper` folder if present).
+(builds and copies the DLL to `BepInEx/plugins/KKS_CondomEnhancer`).
 Or: `dotnet build KKS_CondomEnhancer/KKS_CondomEnhancer.csproj -c Release -p:GameDir="D:\Games\Koikatsu Sunshine\\"`.
 
 ## How it works (for modders)
