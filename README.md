@@ -25,8 +25,6 @@ condoms get colors, and positions without a condom shot of their own still shoot
 1. Download `KKS_CondomEnhancer_vX.Y.Z.zip` from [Releases](../../releases).
 2. Extract it into the game folder (the one with `BepInEx` in it). You should get
    `BepInEx/plugins/KKS_CondomEnhancer/KKS_CondomEnhancer.dll`.
-3. If you use **KKS_HSceneOptions**, turn off its condom settings (*Keep Used Condoms*, *Remove Condom When Pulling Out After Cumming Inside*,
-   *Shoot Condom in Positions Without One*): this plugin replaces them. A warning is written to the log if they are still on.
 
 ## How to use
 Everything works on its own once installed; there is nothing to click in H.
@@ -75,7 +73,6 @@ Press **F1** in the game → **Condom Enhancer**. Saved in `BepInEx/config/kks.c
 
 ## Compatibility notes
 - **ksPlug**: positions from the pose selector that have no condom data use the last loaded position's condom.
-- **KKS_HSceneOptions**: turn off its condom settings (see Installation).
 - Colors are applied to copies of the materials; the game's assets are not changed.
 
 ## Building from source

@@ -17,5 +17,5 @@
 - Fixed: falling through the floor, rolling away, standing up, floating in the air, sticking to feet.
 
 ## 1.0.x
-- Split out of KKS_HSceneOptions: Keep Used Condoms, Remove Condom When Pulling Out After Cumming Inside, Shoot Condom in Positions Without One.
+- First version: Keep Used Condoms, Remove Condom When Pulling Out After Cumming Inside, Shoot Condom in Positions Without One.
 - Fixed: the condom stayed on the penis after pulling out (the male wasn't found when H started).
