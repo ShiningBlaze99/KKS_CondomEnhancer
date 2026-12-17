@@ -10,7 +10,7 @@ using UnityEngine;
 namespace KKS_CondomEnhancer
 {
 	/// <summary>
-	/// Condom Enhancer, formerly KKS_CondomKeeper: used condoms stay in the H scene, condoms come off when pulling out
+	/// Condom Enhancer: used condoms stay in the H scene, condoms come off when pulling out
 	/// after cumming inside (filled model), positions without a condom shot of their own (e.g. ksPlug's pose selector) still shoot one,
 	/// and condom colors (one color worn and dropped, optionally random each time one is put on).
 	/// Split out of KKS_HSceneOptions (its Keep Used Condoms / Remove Condom / Shoot Condom features).

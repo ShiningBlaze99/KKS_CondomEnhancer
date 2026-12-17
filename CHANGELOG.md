@@ -1,12 +1,11 @@
 # Changelog
 
 ## 1.3.0 — 2026-12-07
-- First public release as **KKS_CondomEnhancer** (formerly KKS_CondomKeeper).
+- First public release.
 - New defaults: Max Kept Condoms 30, Remove Condom When Pulling Out After Cumming Inside on, Random Color Each Time on (strength 1), Semen Brightness 2.
 - Removed the on-screen Clear button; use the *Clear Kept Condoms* shortcut.
 
 ## 1.2.x
-- Renamed from KKS_CondomKeeper; settings from `kks.condomkeeper.cfg` are taken over on the first start.
 - Condom colors: one color for the worn condom and the condoms that come off or are shot, optionally random every time a condom is put on; semen color and brightness.
 - Condoms that land on the same spot spread out instead of piling up.
 - Dropped and shot condoms are lit like the characters (they looked much darker than the worn one).

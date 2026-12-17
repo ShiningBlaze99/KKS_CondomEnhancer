@@ -1,12 +1,9 @@
 # Build KKS_CondomEnhancer and install to ..\BepInEx\plugins\KKS_CondomEnhancer.
 # This folder must sit directly under the game folder. Requires the .NET SDK.
-# The plugin was called KKS_CondomKeeper before: once the new DLL is installed, the old plugin folder is deleted
-# (both loaded at once would handle the same condoms twice).
 $ErrorActionPreference = "Stop"
 
 $Project   = "$PSScriptRoot\KKS_CondomEnhancer\KKS_CondomEnhancer.csproj"
 $DeployDir = "$PSScriptRoot\..\BepInEx\plugins\KKS_CondomEnhancer"
-$OldDir    = "$PSScriptRoot\..\BepInEx\plugins\KKS_CondomKeeper"
 $Dll       = "$PSScriptRoot\KKS_CondomEnhancer\bin\Release\KKS_CondomEnhancer.dll"
 
 if (-not (Get-Command dotnet -ErrorAction SilentlyContinue)) {
@@ -25,14 +22,5 @@ try {
 } catch {
     Write-Host "Could not copy the DLL (is the game running?): $_" -ForegroundColor Red
     exit 1
-}
-if (Test-Path $OldDir) {
-    try {
-        Remove-Item $OldDir -Recurse -Force
-        Write-Host "Deleted the old plugin folder: $OldDir" -ForegroundColor Green
-    } catch {
-        Write-Host "Could not delete the old plugin folder (is the game running?): $OldDir -- delete it by hand: $_" -ForegroundColor Red
-        exit 1
-    }
 }
 Write-Host "Done." -ForegroundColor Green

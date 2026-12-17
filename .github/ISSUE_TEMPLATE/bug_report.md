@@ -21,7 +21,7 @@ What you expected to happen.
 - Game: desktop (KoikatsuSunshine.exe) / official VR (KoikatsuSunshine_VR.exe)
 - KKS_CondomEnhancer version:
 - BepInEx version / HF Patch version:
-- Other H plugins (ksPlug, KKS_HSceneOptions, ...):
+- Other H plugins (ksPlug, ...):
 
 **Log**
 Turn on *4. Debug → Verbose Log* in F1, reproduce the problem, then attach `BepInEx/LogOutput.log`.
