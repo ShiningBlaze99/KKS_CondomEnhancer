@@ -12,8 +12,8 @@ namespace KKS_CondomEnhancer
 	/// <summary>
 	/// Condom Enhancer: used condoms stay in the H scene, condoms come off when pulling out
 	/// after cumming inside (filled model), positions without a condom shot of their own (e.g. ksPlug's pose selector) still shoot one,
-	/// and condom colors (one color worn and dropped, optionally random each time one is put on).
-	/// Split out of KKS_HSceneOptions (its Keep Used Condoms / Remove Condom / Shoot Condom features).
+	/// condom colors (one color worn and dropped, optionally random each time one is put on),
+	/// and semen stains where the semen lands on the map.
 	///
 	/// One DLL for both the desktop game (HSceneProc) and official VR (VRHScene): every game type used here exists in both
 	/// Assembly-CSharp builds, and the H scene class is looked up by name at runtime.
@@ -26,7 +26,7 @@ namespace KKS_CondomEnhancer
 		public const string GUID = "kks.condomenhancer";
 		public const string PluginName = "KKS_CondomEnhancer";
 		public const string DisplayName = "Condom Enhancer";
-		public const string Version = "1.3.0";
+		public const string Version = "1.7.2";
 
 		//The plugin's GUID before it was renamed: its settings are taken over once
 		private const string OldGUID = "kks.condomkeeper";
@@ -35,7 +35,11 @@ namespace KKS_CondomEnhancer
 
 		internal static ConfigEntry<bool> KeepUsedCondoms;
 		internal static ConfigEntry<int> MaxKeptCondoms;
-		internal static ConfigEntry<bool> RemoveCondomAfterInside;
+		internal static ConfigEntry<FilledCondomRemoval> FilledCondomRemovalSetting;
+		internal static ConfigEntry<bool> SemenInWornCondom;
+		internal static ConfigEntry<bool> ThrowFilledCondom;
+		internal static ConfigEntry<float> ThrowDistance;
+		internal static ConfigEntry<float> FillSize;
 		internal static ConfigEntry<bool> ShootMissingCondom;
 		internal static ConfigEntry<bool> FilledCondomAfterInside;
 		internal static ConfigEntry<KeyboardShortcut> ClearCondomsKey;
@@ -44,6 +48,14 @@ namespace KKS_CondomEnhancer
 		internal static ConfigEntry<float> RandomSaturation;
 		internal static ConfigEntry<Color> SemenColor;
 		internal static ConfigEntry<float> SemenBrightness;
+		internal static ConfigEntry<bool> SemenStainsEnabled;
+		internal static ConfigEntry<int> MaxStains;
+		internal static ConfigEntry<float> StainSize;
+		internal static ConfigEntry<float> StainBrightness;
+		internal static ConfigEntry<StainLook> StainLookSetting;
+		internal static ConfigEntry<bool> FemaleFluidStains;
+		internal static ConfigEntry<KeyboardShortcut> ClearStainsKey;
+		internal static ConfigEntry<KeyboardShortcut> ClearEverythingKey;
 
 		internal static ConfigEntry<bool> VerboseLog;
 
@@ -71,11 +83,23 @@ namespace KKS_CondomEnhancer
 			MaxKeptCondoms = Config.Bind("1. Condoms", "Max Kept Condoms", 30,
 				new ConfigDescription("How many used condoms are kept at most. When there are more, the oldest one is removed.",
 					new AcceptableValueRange<int>(1, 30)));
-			RemoveCondomAfterInside = Config.Bind("1. Condoms", "Remove Condom When Pulling Out After Cumming Inside", true,
-				"After cumming inside with a condom on, pulling out takes the used condom off: it drops from the tip, and is no longer worn. " +
-				"With Keep Used Condoms enabled, it stays in the scene like the others.");
+			FilledCondomRemovalSetting = Config.Bind("1. Condoms", "Filled Condom Comes Off", FilledCondomRemoval.WhenCondomTurnedOff,
+				"When the condom comes off after cumming inside with it. " +
+				"When Condom Turned Off: it stays on after pulling out; turning the condom off (the game's condom / raw insert button) drops it from the tip. " +
+				"When Pulling Out: it drops from the tip when the pull-out animation ends, and the condom is turned off. " +
+				"Never: the plugin doesn't drop it (turning the condom off just hides it, like the game). " +
+				"With Keep Used Condoms enabled, a dropped condom stays in the scene like the others.");
+			ThrowFilledCondom = Config.Bind("1. Condoms", "Throw Filled Condom When Turned Off", true,
+				"When you turn the condom off after cumming inside (Filled Condom Comes Off = When Condom Turned Off), the filled condom is thrown " +
+				"the way you are looking (the game camera, or the headset in VR), instead of just dropping.");
+			ThrowDistance = Config.Bind("1. Condoms", "Throw Distance", 0.8f,
+				new ConfigDescription("How far the filled condom is thrown (m). Shorter where something taller is in the way.", new AcceptableValueRange<float>(0.2f, 2f)));
+			SemenInWornCondom = Config.Bind("1. Condoms", "Semen in Worn Condom", true,
+				"After cumming inside with a condom on, the tip of the worn condom fills with semen, a bit more each time, until the condom comes off.");
+			FillSize = Config.Bind("1. Condoms", "Semen in Worn Condom Size", 1f,
+				new ConfigDescription("Size of the semen in the worn condom (multiplier).", new AcceptableValueRange<float>(0.3f, 3f)));
 			FilledCondomAfterInside = Config.Bind("1. Condoms", "Filled Condom Model After Cumming Inside", true,
-				"The condom that comes off when pulling out after cumming inside (Remove Condom When Pulling Out After Cumming Inside) uses the game's unused " +
+				"The condom that comes off after cumming inside (Filled Condom Comes Off) uses the game's unused " +
 				"filled model (p_gomu_tobi_a): see-through, with the semen inside as its own part, and soft (it bends). " +
 				"Off: the same model as the condoms shot when cumming outside.");
 			ShootMissingCondom = Config.Bind("1. Condoms", "Shoot Condom in Positions Without One", true,
@@ -90,16 +114,45 @@ namespace KKS_CondomEnhancer
 			RandomSaturation = Config.Bind("2. Colors", "Random Color Strength", 1f,
 				new ConfigDescription("How strong the random colors are: 0 = white, 1 = full color.", new AcceptableValueRange<float>(0f, 1f)));
 			SemenColor = Config.Bind("2. Colors", "Semen Color", Color.white,
-				"Tints the semen inside the filled condom (Filled Condom Model After Cumming Inside). Applies to condoms that come off from now on.");
+				"Tints the semen inside the filled condom (Filled Condom Model After Cumming Inside; applies to condoms that come off from now on) and the semen stains (all of them).");
 			SemenBrightness = Config.Bind("2. Colors", "Semen Brightness", 2f,
 				new ConfigDescription("Brightens the semen inside the filled condom (multiplies Semen Color), so it shows through the condom.", new AcceptableValueRange<float>(0.5f, 3f)));
-			ClearCondomsKey = Config.Bind("3. Shortcuts", "Clear Kept Condoms", KeyboardShortcut.Empty,
+			SemenStainsEnabled = Config.Bind("3. Semen Stains", "Semen Stains", true,
+				"Where the semen touches the map (floor, bed, walls, furniture), a stain stays. " +
+				"Changing position or location doesn't remove them; they are removed at the end of H, or with the Clear Semen Stains shortcut. " +
+				"Characters are not stained by this (the game does that itself).");
+			MaxStains = Config.Bind("3. Semen Stains", "Max Stains", 60,
+				new ConfigDescription("How many stains are kept at most. When there are more, the oldest one is removed.", new AcceptableValueRange<int>(1, 200)));
+			StainSize = Config.Bind("3. Semen Stains", "Stain Size", 1f,
+				new ConfigDescription("Size of the stains (multiplier).", new AcceptableValueRange<float>(0.3f, 3f)));
+			StainBrightness = Config.Bind("3. Semen Stains", "Stain Brightness", 1f,
+				new ConfigDescription("Brightness of the stains (multiplies Semen Color).", new AcceptableValueRange<float>(0.3f, 3f)));
+			StainLookSetting = Config.Bind("3. Semen Stains", "Stain Look", StainLook.Matte,
+				"Matte: plain white stains without shine. Glossy: the see-through, shiny look of the semen in the filled condom (reflects light, can look pinkish).");
+			FemaleFluidStains = Config.Bind("3. Semen Stains", "Female Fluids Stain Too", false,
+				"Also leave stains where the female characters' fluids land. Applies from the next fluid shot.");
+			ClearEverythingKey = Config.Bind("4. Shortcuts", "Clear All", KeyboardShortcut.Empty,
+				"Press this key to remove all kept condoms and all semen stains at once.");
+			ClearStainsKey = Config.Bind("4. Shortcuts", "Clear Semen Stains", KeyboardShortcut.Empty,
+				"Press this key to remove all the semen stains.");
+			ClearCondomsKey = Config.Bind("4. Shortcuts", "Clear Kept Condoms", KeyboardShortcut.Empty,
 				"Press this key to remove all the used condoms kept by Keep Used Condoms.");
-			VerboseLog = Config.Bind("4. Debug", "Verbose Log", false,
+			VerboseLog = Config.Bind("5. Debug", "Verbose Log", false,
 				"Write every step (condom shot, kept, stuck to a bone, landed...) to the BepInEx log.");
 
 			if (newConfig)
 				TakeOverOldSettings();
+			else
+			{
+				//1.4.0 inserted "3. Semen Stains": the shortcut and debug sections moved down one
+				TakeOverMoved("3. Shortcuts", ClearCondomsKey);
+				TakeOverMoved("4. Debug", VerboseLog);
+				TakeOverOldRemoval();
+			}
+			SemenColor.SettingChanged += (s, e) => { SemenStains.ApplyColor(); FillBulb.ApplyColor(); };
+			SemenBrightness.SettingChanged += (s, e) => FillBulb.ApplyColor();
+			StainBrightness.SettingChanged += (s, e) => SemenStains.ApplyColor();
+			StainLookSetting.SettingChanged += (s, e) => SemenStains.ChangeLook();
 			CondomColorSetting.SettingChanged += (s, e) => CondomColor.SettingsChanged();
 			RandomColor.SettingChanged += (s, e) => CondomColor.SettingsChanged();
 
@@ -231,6 +284,56 @@ namespace KKS_CondomEnhancer
 			catch (Exception ex)
 			{
 				Log.LogWarning("Couldn't take over the old settings: " + ex.Message);
+			}
+		}
+
+		/// <summary>
+		/// A setting whose section was renamed: its value is still in the file under the old section (an orphaned entry)
+		/// </summary>
+		private void TakeOverMoved(string oldSection, ConfigEntryBase entry)
+		{
+			try
+			{
+				var orphans = Traverse.Create(Config).Property("OrphanedEntries").GetValue() as Dictionary<ConfigDefinition, string>;
+				var old = new ConfigDefinition(oldSection, entry.Definition.Key);
+				if (orphans != null && orphans.TryGetValue(old, out string value))
+				{
+					entry.SetSerializedValue(value);
+					orphans.Remove(old);
+					Config.Save();
+					Log.LogInfo($"Moved setting {entry.Definition.Key} from [{oldSection}] to [{entry.Definition.Section}]");
+				}
+			}
+			catch (Exception ex)
+			{
+				Log.LogWarning("Couldn't move the setting " + entry.Definition.Key + ": " + ex.Message);
+			}
+		}
+
+		/// <summary>
+		/// 1.5.0 replaced Remove Condom When Pulling Out After Cumming Inside (on/off) with Filled Condom Comes Off:
+		/// off becomes Never; on takes the new default (When Condom Turned Off)
+		/// </summary>
+		private void TakeOverOldRemoval()
+		{
+			try
+			{
+				var orphans = Traverse.Create(Config).Property("OrphanedEntries").GetValue() as Dictionary<ConfigDefinition, string>;
+				var old = new ConfigDefinition("1. Condoms", "Remove Condom When Pulling Out After Cumming Inside");
+				if (orphans != null && orphans.TryGetValue(old, out string value))
+				{
+					if (value.Trim().Equals("false", StringComparison.OrdinalIgnoreCase))
+					{
+						FilledCondomRemovalSetting.Value = FilledCondomRemoval.Never;
+					}
+					orphans.Remove(old);
+					Config.Save();
+					Log.LogInfo($"Replaced Remove Condom When Pulling Out After Cumming Inside ({value}) with Filled Condom Comes Off ({FilledCondomRemovalSetting.Value})");
+				}
+			}
+			catch (Exception ex)
+			{
+				Log.LogWarning("Couldn't take over Remove Condom When Pulling Out After Cumming Inside: " + ex.Message);
 			}
 		}
 

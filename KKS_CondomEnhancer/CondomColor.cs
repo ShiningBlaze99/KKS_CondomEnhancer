@@ -204,7 +204,7 @@ namespace KKS_CondomEnhancer
 			Plugin.Verbose($"Condom Color: {condom.name} got the color {color}");
 		}
 
-		private static int CharacterLayer()
+		internal static int CharacterLayer()
 		{
 			if (Plugin.lstMale != null)
 			{

@@ -3,7 +3,7 @@
   <!--
     KKS_CondomEnhancer (Condom Enhancer): used condoms stay in the H scene,
     condoms come off when pulling out after cumming inside, positions without a condom shot of their own still shoot one,
-    and condom colors.
+    condom colors, and semen stains on the map.
     One DLL works in both the desktop game and official VR (it only uses Assembly-CSharp members
     that exist in both, and looks up the H scene class, HSceneProc or VRHScene, by name at runtime).
 
@@ -35,6 +35,9 @@
     <Compile Include="KeptCondom.cs" />
     <Compile Include="BodyShape.cs" />
     <Compile Include="CondomColor.cs" />
+    <Compile Include="SemenStains.cs" />
+    <Compile Include="WornFill.cs" />
+    <Compile Include="MapSurfaces.cs" />
   </ItemGroup>
 
   <ItemGroup>
@@ -56,6 +59,10 @@
     </Reference>
     <Reference Include="Assembly-CSharp-firstpass">
       <HintPath>$(GameManagedPath)\Assembly-CSharp-firstpass.dll</HintPath>
+      <Private>False</Private>
+    </Reference>
+    <Reference Include="Obi">
+      <HintPath>$(GameManagedPath)\Obi.dll</HintPath>
       <Private>False</Private>
     </Reference>
     <Reference Include="UnityEngine">

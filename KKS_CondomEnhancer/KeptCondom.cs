@@ -291,7 +291,7 @@ namespace KKS_CondomEnhancer
 			{
 				return;
 			}
-			if (BodyShape.Near(base.transform.position, 0.03f) || ColliderUnder())
+			if (BodyShape.Near(base.transform.position, 0.03f) || ColliderUnder() || OnMapSurface())
 			{
 				return;
 			}
@@ -491,6 +491,37 @@ namespace KKS_CondomEnhancer
 			return lowest;
 		}
 
+		/// <summary>
+		/// Onto the visible surface under it (the surface map): the game's floor plane lies a little inside beds, and goes on in the air
+		/// past their edges
+		/// </summary>
+		private bool SnapToMap()
+		{
+			Vector3 pos = base.transform.position;
+			if (!MapSurfaces.HeightAt(pos.x, pos.z, out float h))
+			{
+				return false;
+			}
+			float lowest = LowestPoint();
+			if (lowest == float.MaxValue || Mathf.Abs(h - lowest) > 1.5f || BodyShape.Near(pos, 0.03f))
+			{
+				return false;
+			}
+			base.transform.position += Vector3.up * (h - lowest + 0.005f);
+			return true;
+		}
+
+		private bool OnMapSurface()
+		{
+			Vector3 pos = base.transform.position;
+			if (!MapSurfaces.HeightAt(pos.x, pos.z, out float h))
+			{
+				return false;
+			}
+			float lowest = LowestPoint();
+			return lowest != float.MaxValue && lowest - h < 0.05f && lowest - h > -0.05f;
+		}
+
 		private void Freeze()
 		{
 			frozen = true;
@@ -503,7 +534,10 @@ namespace KKS_CondomEnhancer
 				Bend();
 			}
 			Spread();
-			base.transform.position += Vector3.up * 0.02f;
+			if (!SnapToMap())
+			{
+				base.transform.position += Vector3.up * 0.02f;
+			}
 			Plugin.Verbose($"Keep Used Condoms: a condom came to rest at {base.transform.position}");
 		}
 	}

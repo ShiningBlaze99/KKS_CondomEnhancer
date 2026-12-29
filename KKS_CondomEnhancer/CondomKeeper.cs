@@ -171,6 +171,14 @@ namespace KKS_CondomEnhancer
 		[HarmonyPatch(typeof(ObiEmitterCtrl), "Play")]
 		public static void EmitterPlayPre(ObiEmitterCtrl __instance)
 		{
+			if (__instance != null && !__instance.isCondom)
+			{
+				SemenStains.OnShot(__instance);
+			}
+			else if (__instance != null && __instance.isCondom && WornFill.Fills > 0)
+			{
+				WornFill.GameShootUntil = Time.time + 3f;
+			}
 			if (__instance != null && __instance.isCondom && Plugin.ShootMissingCondom != null && Plugin.ShootMissingCondom.Value)
 			{
 				FillMissingCondom(__instance);
@@ -185,11 +193,21 @@ namespace KKS_CondomEnhancer
 
 		[HarmonyPostfix]
 		[HarmonyPatch(typeof(ObiEmitterCtrl), "SetRigidForce")]
-		public static void SetRigidForcePost(ObiEmitterCtrl __instance)
+		public static void SetRigidForcePost(ObiEmitterCtrl __instance, Rigidbody __0)
 		{
 			if (__instance?.objCondom != null)
 			{
 				condomPrefab = __instance.objCondom;
+			}
+			//Cumming outside with a condom that was already filled inside: the game shoots its flat condom, swap it for the filled one
+			//(and the condom is then empty, so turning it off drops nothing more)
+			if (!replacingShot && __instance != null && __0 != null && __instance.shotCondom != null && __instance.shotCondom == __0.gameObject && WornFill.Fills > 0)
+			{
+				if (Plugin.FilledCondomAfterInside != null && Plugin.FilledCondomAfterInside.Value)
+				{
+					SwapForFilled(__instance);
+				}
+				WornFill.Fills = 0;
 			}
 			//The game's condom shot when cumming outside: same color as the worn one right away (it was only colored when kept, at the next action)
 			if (__instance?.shotCondom != null)
@@ -199,6 +217,49 @@ namespace KKS_CondomEnhancer
 			if (Plugin.KeepUsedCondoms != null && Plugin.KeepUsedCondoms.Value && __instance?.shotCondom != null)
 			{
 				Plugin.Verbose($"Keep Used Condoms: the game shot a condom at {__instance.shotCondom.transform.position}");
+			}
+		}
+
+		private static bool replacingShot;
+
+		private static void SwapForFilled(ObiEmitterCtrl emitter)
+		{
+			try
+			{
+				GameObject filledModel = FilledPrefab(emitter);
+				if (filledModel == null)
+				{
+					return;
+				}
+				GameObject old = emitter.shotCondom;
+				GameObject condom = UnityEngine.Object.Instantiate(filledModel);
+				condom.name = filledModel.name;
+				MatchShotCondom(condom);
+				condom.transform.SetParent(old.transform.parent, worldPositionStays: false);
+				condom.transform.SetPositionAndRotation(old.transform.position, old.transform.rotation);
+				Rigidbody body = condom.GetComponent<Rigidbody>();
+				if (body != null)
+				{
+					body.isKinematic = false;
+					body.velocity = Vector3.zero;
+					replacingShot = true;
+					try
+					{
+						AccessTools.Method(typeof(ObiEmitterCtrl), "SetRigidForce")?.Invoke(emitter, new object[1] { body });
+					}
+					finally
+					{
+						replacingShot = false;
+					}
+					body.WakeUp();
+				}
+				emitter.shotCondom = condom;
+				UnityEngine.Object.Destroy(old);
+				Plugin.Log.LogInfo($"Shoot Condom: the condom was filled inside ({WornFill.Fills} time(s)), shot the filled model instead");
+			}
+			catch (Exception ex)
+			{
+				Plugin.Log.LogWarning("Shoot Condom: couldn't shoot the filled model: " + ex.Message);
 			}
 		}
 
@@ -301,7 +362,7 @@ namespace KKS_CondomEnhancer
 			}
 			if (text == "Pull" || text == "A_Pull")
 			{
-				pullingWithCondom = Plugin.RemoveCondomAfterInside != null && Plugin.RemoveCondomAfterInside.Value && Plugin.flags.isCondom && Plugin.flags.isInsideFinishCondom;
+				pullingWithCondom = WornFill.Removal == FilledCondomRemoval.WhenPullingOut && Plugin.flags.isCondom && Plugin.flags.isInsideFinishCondom;
 			}
 			else if (pullingWithCondom && (text2 == "Pull" || text2 == "A_Pull"))
 			{
@@ -469,7 +530,115 @@ namespace KKS_CondomEnhancer
 			}
 		}
 
-		private static void DropWornCondom(bool shoot = false, ObiEmitterCtrl from = null)
+		/// <summary>
+		/// Filled Condom Comes Off = When Condom Turned Off: the condom was just turned off after cumming inside
+		/// </summary>
+		internal static void DropFilledCondom()
+		{
+			DropWornCondom(manual: true);
+		}
+
+		/// <summary>
+		/// The camera the player looks through: Camera.main, else (VR) the enabled stereo camera drawing to the screen with the highest depth
+		/// </summary>
+		internal static Camera ViewCamera()
+		{
+			Camera main = Camera.main;
+			if (main != null && main.isActiveAndEnabled && main.targetTexture == null)
+			{
+				return main;
+			}
+			Camera best = null;
+			foreach (Camera camera in Camera.allCameras)
+			{
+				if (camera == null || !camera.isActiveAndEnabled || camera.targetTexture != null)
+				{
+					continue;
+				}
+				if (best == null || (camera.stereoEnabled && !best.stereoEnabled) || (camera.stereoEnabled == best.stereoEnabled && camera.depth > best.depth))
+				{
+					best = camera;
+				}
+			}
+			return best;
+		}
+
+		/// <summary>
+		/// Throw Filled Condom: off it goes the way the player looks (flat, a little to the side at random), in an arc that clears the bodies;
+		/// the throw is shortened where the surface map shows something taller in the way (a wall, a wardrobe)
+		/// </summary>
+		private static bool Throw(Rigidbody body, Vector3 start)
+		{
+			Camera camera = ViewCamera();
+			if (camera == null)
+			{
+				return false;
+			}
+			Vector3 dir = Vector3.ProjectOnPlane(camera.transform.forward, Vector3.up);
+			if (dir.sqrMagnitude < 0.01f)
+			{
+				//Looking straight down: the camera's up is where the view goes
+				dir = Vector3.ProjectOnPlane(camera.transform.up, Vector3.up);
+			}
+			if (dir.sqrMagnitude < 0.01f)
+			{
+				return false;
+			}
+			dir = Quaternion.Euler(0f, UnityEngine.Random.Range(-20f, 20f), 0f) * dir.normalized;
+			//Thrown from in front of and below the male's head (from the penis it gets stuck between the two bodies)
+			Transform head = MaleHead();
+			Vector3 from = (head != null) ? head.position : camera.transform.position;
+			start = from + dir * 0.25f + Vector3.down * 0.2f;
+			body.position = start;
+			body.transform.position = start;
+			ThrowGrace.Begin(body.gameObject, 0.5f);
+			float distance = ((Plugin.ThrowDistance != null) ? Plugin.ThrowDistance.Value : 0.8f) * UnityEngine.Random.Range(0.85f, 1.15f);
+			float g = Mathf.Max(1f, -Physics.gravity.y);
+			float vy = Mathf.Sqrt(2f * g * 0.35f);
+			float time = 2f * vy / g;
+			//Shorten the throw before anything taller than the arc
+			for (int i = 1; i <= 12; i++)
+			{
+				float f = i / 12f;
+				float t = time * f;
+				Vector3 p = start + dir * (distance * f);
+				float y = start.y + vy * t - 0.5f * g * t * t;
+				if (MapSurfaces.HeightAt(p.x, p.z, out float h) && h > y + 0.02f)
+				{
+					distance = Mathf.Max(0.15f, distance * (f - 1f / 12f));
+					break;
+				}
+			}
+			body.velocity = dir * (distance / time) + Vector3.up * vy;
+			body.angularVelocity = UnityEngine.Random.onUnitSphere * UnityEngine.Random.Range(4f, 9f);
+			Plugin.Log.LogInfo($"Remove Condom: thrown {distance:0.00} m toward {dir} (the view of {camera.name})");
+			return true;
+		}
+
+		private static Transform MaleHead()
+		{
+			if (Plugin.lstMale == null)
+			{
+				return null;
+			}
+			foreach (ChaControl male in Plugin.lstMale)
+			{
+				if (male == null)
+				{
+					continue;
+				}
+				foreach (Transform t in male.GetComponentsInChildren<Transform>(true))
+				{
+					if (t.name == "cf_j_head")
+					{
+						return t;
+					}
+				}
+			}
+			return null;
+		}
+
+		private static void DropWornCondom(bool shoot = false, ObiEmitterCtrl from = null, bool manual = false)
 		{
 			try
 			{
@@ -511,7 +680,7 @@ namespace KKS_CondomEnhancer
 				Transform transform = EmitterTip(obiEmitterCtrl);
 				GameObject gameObject = ((obiEmitterCtrl.objCondom != null) ? obiEmitterCtrl.objCondom : condomPrefab);
 				bool filled = false;
-				if (!shoot && from == null && Plugin.FilledCondomAfterInside != null && Plugin.FilledCondomAfterInside.Value)
+				if (((!shoot && from == null) || WornFill.Fills > 0) && Plugin.FilledCondomAfterInside != null && Plugin.FilledCondomAfterInside.Value)
 				{
 					GameObject filledModel = FilledPrefab(obiEmitterCtrl);
 					if (filledModel != null)
@@ -562,7 +731,15 @@ namespace KKS_CondomEnhancer
 					//and get stuck to that bone, sticking through the floor), and never stick it to a bone
 					droppedOff.Add(gameObject2.GetInstanceID());
 					Keep(gameObject2);
-					gameObject2.GetComponent<KeptCondom>()?.PushAside();
+					bool thrown = false;
+					if (manual && Plugin.ThrowFilledCondom != null && Plugin.ThrowFilledCondom.Value && component2 != null)
+					{
+						thrown = Throw(component2, transform.position);
+					}
+					if (!thrown)
+					{
+						gameObject2.GetComponent<KeptCondom>()?.PushAside();
+					}
 				}
 				else
 				{
@@ -576,6 +753,7 @@ namespace KKS_CondomEnhancer
 				{
 					TakeOffCondom();
 				}
+				WornFill.Fills = 0;
 				Plugin.Log.LogInfo(shoot ? $"Shoot Condom: shot a condom at {transform.position} for a position without its own" : $"Remove Condom: the condom came off at {transform.position}" + (filled ? " (filled model)" : ""));
 			}
 			catch (Exception ex)
@@ -637,6 +815,26 @@ namespace KKS_CondomEnhancer
 			else
 			{
 				Plugin.Verbose($"Remove Condom: loaded the filled condom model ({FilledAsset} from {bundle}, {manifest})");
+			}
+			return filledPrefab;
+		}
+
+		/// <summary>
+		/// The filled condom model from its usual bundle, without an emitter (Semen Stains takes its semen material)
+		/// </summary>
+		internal static GameObject LoadFilledPrefab()
+		{
+			if (filledPrefab != null || filledFailed)
+			{
+				return filledPrefab;
+			}
+			try
+			{
+				filledPrefab = LoadPrefab("h/common/01.unity3d", FilledAsset, "add01");
+			}
+			catch (Exception ex)
+			{
+				Plugin.Log.LogWarning("Semen Stains: couldn't load the filled condom model: " + ex.Message);
 			}
 			return filledPrefab;
 		}
@@ -881,9 +1079,19 @@ namespace KKS_CondomEnhancer
 			}
 		}
 
+		private static float nextSurfaceCheck;
+
 		internal static void Update()
 		{
+			if (Time.unscaledTime >= nextSurfaceCheck)
+			{
+				//The surface map also gives kept condoms the visible bed or floor to lie on
+				nextSurfaceCheck = Time.unscaledTime + 1f;
+				MapSurfaces.Ensure();
+			}
 			CondomColor.Update();
+			WornFill.Update();
+			SemenStains.Update();
 			CheckPullOut();
 			if (pendingEmitter != null && Time.time >= pendingTime)
 			{
@@ -904,7 +1112,12 @@ namespace KKS_CondomEnhancer
 					DropWornCondom(shoot: true);
 				}
 			}
-			if (Plugin.ClearCondomsKey != null && Input.GetKeyDown(Plugin.ClearCondomsKey.Value.MainKey) && Plugin.ClearCondomsKey.Value.Modifiers.All((KeyCode x) => Input.GetKey(x)))
+			if (Plugin.ClearEverythingKey != null && Plugin.ClearEverythingKey.Value.IsDown())
+			{
+				ClearKept();
+				SemenStains.Clear();
+			}
+			else if (Plugin.ClearCondomsKey != null && Input.GetKeyDown(Plugin.ClearCondomsKey.Value.MainKey) && Plugin.ClearCondomsKey.Value.Modifiers.All((KeyCode x) => Input.GetKey(x)))
 			{
 				ClearKept();
 			}
@@ -942,6 +1155,8 @@ namespace KKS_CondomEnhancer
 		internal static void ClearAll()
 		{
 			CondomColor.ClearAll();
+			WornFill.ClearAll();
+			SemenStains.ClearAll();
 			obiCtrl = null;
 			lastAnim = null;
 			pullingWithCondom = false;
@@ -957,6 +1172,65 @@ namespace KKS_CondomEnhancer
 				}
 			}
 			kept.Clear();
+		}
+	}
+
+	/// <summary>
+	/// A thrown condom passes through the characters for a moment (it starts right by them), then collides with them again
+	/// </summary>
+	internal class ThrowGrace : MonoBehaviour
+	{
+		private readonly List<KeyValuePair<Collider, Collider>> ignored = new List<KeyValuePair<Collider, Collider>>();
+
+		private float until;
+
+		internal static void Begin(GameObject condom, float seconds)
+		{
+			ThrowGrace grace = condom.AddComponent<ThrowGrace>();
+			grace.until = Time.time + seconds;
+			Collider[] own = condom.GetComponentsInChildren<Collider>(true);
+			foreach (List<ChaControl> list in new List<ChaControl>[2] { Plugin.lstFemale, Plugin.lstMale })
+			{
+				if (list == null)
+				{
+					continue;
+				}
+				foreach (ChaControl chara in list)
+				{
+					if (chara == null)
+					{
+						continue;
+					}
+					foreach (Collider other in chara.GetComponentsInChildren<Collider>(true))
+					{
+						foreach (Collider mine in own)
+						{
+							if (mine != null && other != null && !other.isTrigger)
+							{
+								Physics.IgnoreCollision(mine, other, true);
+								grace.ignored.Add(new KeyValuePair<Collider, Collider>(mine, other));
+							}
+						}
+					}
+				}
+			}
+		}
+
+		private void Update()
+		{
+			if (Time.time < until)
+			{
+				return;
+			}
+			foreach (KeyValuePair<Collider, Collider> pair in ignored)
+			{
+				if (pair.Key != null && pair.Value != null)
+				{
+					Physics.IgnoreCollision(pair.Key, pair.Value, false);
+				}
+			}
+			ignored.Clear();
+			Destroy(this);
 		}
 	}
 }
